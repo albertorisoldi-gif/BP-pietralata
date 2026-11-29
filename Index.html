@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulatore BP P×Q — Trasformazione C/1 → A/4 Roma Pietralata</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #1d4ed8;
+    --primary-light: #eff6ff;
+    --green: #15803d;
+    --green-bg: #f0fdf4;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+    --amber: #b45309;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font-size: 14px; }
+  .container { max-width: 1120px; margin: 0 auto; }
+  .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+  .header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--text);
+    padding: 7px 12px; border-radius: 7px; font-size: 13px; font-weight: 600; transition: all .15s;
+  }
+  button:hover { background: #f1f5f9; }
+  button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  button.primary:hover { background: #1e40af; }
+  button.danger { color: var(--red); border-color: #fecaca; background: #fff; padding: 4px 8px; font-size: 12px; }
+  button.danger:hover { background: var(--red-bg); }
+
+  /* KPI Grid */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+  .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
+  .kpi-val { font-size: 24px; font-weight: 800; margin: 6px 0 2px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); }
+  .kpi.pos .kpi-val { color: var(--green); }
+  .kpi.neu .kpi-val { color: var(--primary); }
+
+  /* Sections */
+  .grid-2 { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 18px; }
+  @media (min-width: 900px) { .grid-2 { grid-template-columns: 1.35fr 1fr; } }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+  .card-title { font-size: 15px; font-weight: 700; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 700; }
+  .badge-blue { background: var(--primary-light); color: var(--primary); }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+
+  /* Tables P x Q */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; padding: 8px 6px; border-bottom: 2px solid var(--border); font-size: 12px; }
+  td { padding: 7px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th.num, td.num { text-align: right; }
+  input[type="text"], input[type="number"], select {
+    width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; color: var(--text);
+  }
+  input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
+  input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(29,78,216,0.12); }
+  .w-desc { min-width: 170px; }
+  .w-unit { min-width: 85px; }
+  .w-num { width: 92px; }
+  .total-row td { font-weight: 700; background: #f8fafc; border-top: 2px solid var(--border); border-bottom: none; padding: 10px 6px; }
+
+  /* Parameters bar */
+  .params-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; background: var(--primary-light); border: 1px solid #bfdbfe; border-radius: var(--radius); padding: 12px; margin-bottom: 16px; }
+  .param-item label { display: block; font-size: 12px; font-weight: 600; color: #1e3a8a; margin-bottom: 4px; }
+
+  /* Chart SVG */
+  .chart-box { width: 100%; overflow: hidden; }
+  svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; margin-top: 8px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>Business Plan Interattivo P × Q — Via Monti di Pietralata (Roma)</h1>
+      <p>Trasformazione negozio C/1 di proprietà in appartamento A/4 a canone concordato</p>
+    </div>
+    <div class="btn-group">
+      <button onclick="resetDefaults()">Ripristina Valori Base</button>
+      <button class="primary" onclick="exportCSV()">Esporta CSV</button>
+    </div>
+  </div>
+
+  <!-- Parametri Globali -->
+  <div class="params-bar">
+    <div class="param-item">
+      <label>Superficie Commerciale (mq)</label>
+      <input type="number" id="globalMq" value="40" min="15" max="200" step="1" onchange="syncMq(this.value)">
+    </div>
+    <div class="param-item">
+      <label>Tasso Sfitto / Turnover (%)</label>
+      <input type="number" id="sfittoPct" value="4.0" min="0" max="50" step="0.5" oninput="recalc()">
+    </div>
+    <div class="param-item">
+      <label>Cedolare Secca Concordato (%)</label>
+      <input type="number" id="cedolarePct" value="10.0" min="0" max="26" step="1" oninput="recalc()">
+    </div>
+    <div class="param-item">
+      <label>Detrazione Ristrutturazione (10 anni)</label>
+      <select id="detrazionePct" onchange="recalc()">
+        <option value="0" selected>Nessuna (0% - Base)</option>
+        <option value="36">Bonus Ristrutturazioni 36%</option>
+        <option value="50">Bonus Prima Casa 50%</option>
+      </select>
+    </div>
+    <div class="param-item">
+      <label>Rivalutazione Canone dal 4° anno (%)</label>
+      <input type="number" id="rivPct" value="1.5" min="0" max="5" step="0.1" oninput="recalc()">
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid">
+    <div class="kpi neu">
+      <div class="kpi-label">CapEx Totale (Investimento)</div>
+      <div class="kpi-val" id="kpiCapex">€ 49.000</div>
+      <div class="kpi-sub" id="kpiCapexMq">€ 1.225 / mq</div>
+    </div>
+    <div class="kpi pos">
+      <div class="kpi-label">Margine Netto Annuo (NOI + Fisco)</div>
+      <div class="kpi-val" id="kpiNoi">€ 4.998</div>
+      <div class="kpi-sub" id="kpiDeltaSq">+€ 6.000/anno vs C/1 sfitto</div>
+    </div>
+    <div class="kpi pos">
+      <div class="kpi-label">ROI Cash-on-Cash sul CapEx</div>
+      <div class="kpi-val" id="kpiRoi">10,2%</div>
+      <div class="kpi-sub" id="kpiRoiInc">12,2% incluso risparmio sfitto</div>
+    </div>
+    <div class="kpi neu">
+      <div class="kpi-label">Payback vs Restare Sfitto</div>
+      <div class="kpi-val" id="kpiPayback">8,2 anni</div>
+      <div class="kpi-sub" id="kpiPaybackPuro">9,8 anni payback puro</div>
+    </div>
+  </div>
+
+  <!-- Sezioni P x Q -->
+  <div class="card">
+    <div class="card-title">
+      <span>1. Investimento Iniziale (CapEx Trasformazione C/1 → A/4) — Modello P × Q</span>
+      <button onclick="addRow('capex')">+ Aggiungi Voce CapEx</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="w-desc">Voce di Costo</th>
+            <th class="w-unit">Unità</th>
+            <th class="num w-num">Quantità (Q)</th>
+            <th class="num w-num">Prezzo Unit. (P €)</th>
+            <th class="num">Totale (P × Q)</th>
+            <th class="num">Detraibile?</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody-capex"></tbody>
+        <tfoot>
+          <tr class="total-row">
+            <td colspan="4">TOTALE INVESTIMENTO (CAPEX)</td>
+            <td class="num" id="tot-capex">€ 49.000</td>
+            <td colspan="2"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Ricavi P x Q -->
+    <div class="card">
+      <div class="card-title">
+        <span>2. Ricavi Annui Locazione A/4 — P × Q</span>
+        <button onclick="addRow('rev')">+ Aggiungi Ricavo</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="w-desc">Voce di Ricavo</th>
+              <th class="w-unit">Unità</th>
+              <th class="num w-num">Q</th>
+              <th class="num w-num">P (€)</th>
+              <th class="num">Totale Annuo</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbody-rev"></tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td colspan="4">RICAVI EFFETTIVI (netto sfitto)</td>
+              <td class="num" id="tot-rev">€ 6.682</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- OpEx & Status Quo P x Q -->
+    <div class="card">
+      <div class="card-title">
+        <span>3. Costi Annui Post-Trasformazione (OpEx A/4)</span>
+        <button onclick="addRow('opex')">+ Aggiungi Costo</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="w-desc">Voce di Costo Annuo</th>
+              <th class="w-unit">Unità</th>
+              <th class="num w-num">Q</th>
+              <th class="num w-num">P (€)</th>
+              <th class="num">Totale Annuo</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbody-opex"></tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td colspan="4">TOTALE OPEX + CEDOLARE SECCA</td>
+              <td class="num" id="tot-opex">€ 1.683</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Quo C/1 Sfitto -->
+  <div class="card">
+    <div class="card-title">
+      <span>4. Status Quo: Costi Annui a Vuoto Attuali (Negozio C/1 Sfitto) — P × Q</span>
+      <button onclick="addRow('sq')">+ Aggiungi Costo Sfitto</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="w-desc">Voce di Costo Attuale a Vuoto</th>
+            <th class="w-unit">Unità</th>
+            <th class="num w-num">Quantità (Q)</th>
+            <th class="num w-num">Prezzo Unit. (P €)</th>
+            <th class="num">Perdita Annua (P × Q)</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody-sq"></tbody>
+        <tfoot>
+          <tr class="total-row">
+            <td colspan="4">PERDITA ANNUA STATUS QUO (NON FARE NULLA)</td>
+            <td class="num" style="color:var(--red)" id="tot-sq">-€ 1.002</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- Grafico & Tabella 10 Anni -->
+  <div class="card">
+    <div class="card-title">
+      <span>5. Proiezione Cash Flow Cumulato a 10 Anni (Trasformazione A/4 vs Restare Sfitto C/1)</span>
+      <span class="badge badge-green" id="breakEvenBadge">Pareggio vs Status Quo: Anno 8</span>
+    </div>
+    <div class="chart-box" id="chartContainer"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:#15803d"></i> Cassa Cumulata Trasformazione A/4 (€)</span>
+      <span><i class="dot" style="background:#b91c1c"></i> Cassa Cumulata Restare Sfitto C/1 (€)</span>
+    </div>
+    <div class="table-wrap" style="margin-top:14px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Anno</th>
+            <th class="num">Ricavi Netti (€)</th>
+            <th class="num">OpEx + Tasse (€)</th>
+            <th class="num">Detrazione (€)</th>
+            <th class="num">CF Annuo A/4 (€)</th>
+            <th class="num">Cumulato A/4 (€)</th>
+            <th class="num">Cumulato Sfitto (€)</th>
+            <th class="num">Vantaggio Netto (€)</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-10y"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_DATA = {
+  capex: [
+    { desc: "Ristrutturazione edile e impianti", unit: "mq", q: 40, p: 850, detraibile: true, linkMq: true },
+    { desc: "Oneri urbanistici, SCIA, DOCFA C/1→A/4", unit: "pratica", q: 1, p: 8500, detraibile: false, linkMq: false },
+    { desc: "Arredamento completo bilocale", unit: "forfait", q: 1, p: 6500, detraibile: false, linkMq: false }
+  ],
+  rev: [
+    { desc: "Canone concordato mensile (×12 mesi)", unit: "mq", q: 40, p: 174, linkMq: true } // 14,50 €/mq/mese * 12 = 174 €/mq/anno -> 6.960 €
+  ],
+  opex: [
+    { desc: "IMU Roma agevolata A/4 concordato", unit: "anno", q: 1, p: 365 },
+    { desc: "Condominio, assicurazione, manutenzione", unit: "anno", q: 1, p: 650 }
+  ],
+  sq: [
+    { desc: "IMU Roma ordinaria C/1 sfitto (1,06%)", unit: "anno", q: 1, p: 582 },
+    { desc: "Spese condominiali fisse a vuoto", unit: "anno", q: 1, p: 420 }
+  ]
+};
+
+let state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+
+function fmtEur(n) {
+  const sign = n < 0 ? "-" : "";
+  return sign + "€ " + Math.abs(Math.round(n)).toLocaleString("it-IT");
+}
+
+function fmtPct(n) {
+  return n.toFixed(1).replace(".", ",") + "%";
+}
+
+function renderSection(sec) {
+  const tbody = document.getElementById("tbody-" + sec);
+  tbody.innerHTML = "";
+  state[sec].forEach((row, idx) => {
+    const tr = document.createElement("tr");
+    const tot = (Number(row.q) || 0) * (Number(row.p) || 0);
+    let extraCol = "";
+    if (sec === "capex") {
+      extraCol = `<td class="num"><input type="checkbox" ${row.detraibile ? "checked" : ""} onchange="updateRow('${sec}', ${idx}, 'detraibile', this.checked)"></td>`;
+    }
+    tr.innerHTML = `
+      <td><input type="text" value="${row.desc}" onchange="updateRow('${sec}', ${idx}, 'desc', this.value)"></td>
+      <td><input type="text" value="${row.unit}" onchange="updateRow('${sec}', ${idx}, 'unit', this.value)"></td>
+      <td class="num"><input type="number" step="any" value="${row.q}" oninput="updateRow('${sec}', ${idx}, 'q', parseFloat(this.value)||0)"></td>
+      <td class="num"><input type="number" step="any" value="${row.p}" oninput="updateRow('${sec}', ${idx}, 'p', parseFloat(this.value)||0)"></td>
+      <td class="num" style="font-weight:600;" id="rowtot-${sec}-${idx}">${fmtEur(tot)}</td>
+      ${extraCol}
+      <td class="num"><button class="danger" title="Elimina riga" onclick="delRow('${sec}', ${idx})">✕</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function updateRow(sec, idx, field, val) {
+  state[sec][idx][field] = val;
+  const tot = (Number(state[sec][idx].q) || 0) * (Number(state[sec][idx].p) || 0);
+  const cell = document.getElementById(`rowtot-${sec}-${idx}`);
+  if (cell) cell.textContent = fmtEur(tot);
+  recalc();
+}
+
+function addRow(sec) {
+  const newItem = { desc: "Nuova voce", unit: "unità", q: 1, p: 0 };
+  if (sec === "capex") newItem.detraibile = false;
+  state[sec].push(newItem);
+  renderSection(sec);
+  recalc();
+}
+
+function delRow(sec, idx) {
+  state[sec].splice(idx, 1);
+  renderSection(sec);
+  recalc();
+}
+
+function syncMq(newMq) {
+  const mq = parseFloat(newMq) || 40;
+  ["capex", "rev"].forEach(sec => {
+    state[sec].forEach((r, idx) => {
+      if (r.linkMq) {
+        r.q = mq;
+        renderSection(sec);
+      }
+    });
+  });
+  recalc();
+}
+
+function resetDefaults() {
+  state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  document.getElementById("globalMq").value = 40;
+  document.getElementById("sfittoPct").value = 4.0;
+  document.getElementById("cedolarePct").value = 10.0;
+  document.getElementById("detrazionePct").value = "0";
+  document.getElementById("rivPct").value = 1.5;
+  ["capex", "rev", "opex", "sq"].forEach(renderSection);
+  recalc();
+}
+
+function recalc() {
+  const mq = parseFloat(document.getElementById("globalMq").value) || 40;
+  const sfitto = (parseFloat(document.getElementById("sfittoPct").value) || 0) / 100;
+  const cedolareRate = (parseFloat(document.getElementById("cedolarePct").value) || 0) / 100;
+  const detrRate = (parseFloat(document.getElementById("detrazionePct").value) || 0) / 100;
+  const rivRate = (parseFloat(document.getElementById("rivPct").value) || 0) / 100;
+
+  let capexTot = 0, capexDetraibile = 0;
+  state.capex.forEach(r => {
+    const t = (Number(r.q) || 0) * (Number(r.p) || 0);
+    capexTot += t;
+    if (r.detraibile) capexDetraibile += t;
+  });
+
+  let revLordo = 0;
+  state.rev.forEach(r => revLordo += (Number(r.q) || 0) * (Number(r.p) || 0));
+  const revEff = revLordo * (1 - sfitto);
+
+  let opexFissi = 0;
+  state.opex.forEach(r => opexFissi += (Number(r.q) || 0) * (Number(r.p) || 0));
+  const cedolareAnno1 = revEff * cedolareRate;
+  const opexTotAnno1 = opexFissi + cedolareAnno1;
+
+  let sqLossAnno1 = 0;
+  state.sq.forEach(r => sqLossAnno1 += (Number(r.q) || 0) * (Number(r.p) || 0));
+
+  const detrAnnua = (capexDetraibile * detrRate) / 10;
+  const noiAnno1 = revEff - opexTotAnno1;
+  const flussoTotAnno1 = noiAnno1 + detrAnnua;
+  const deltaVsSqAnno1 = flussoTotAnno1 + sqLossAnno1;
+
+  const roiCash = capexTot > 0 ? (flussoTotAnno1 / capexTot) * 100 : 0;
+  const roiInc = capexTot > 0 ? (deltaVsSqAnno1 / capexTot) * 100 : 0;
+  const paybackInc = deltaVsSqAnno1 > 0 ? capexTot / deltaVsSqAnno1 : 0;
+  const paybackPuro = flussoTotAnno1 > 0 ? capexTot / flussoTotAnno1 : 0;
+
+  document.getElementById("tot-capex").textContent = fmtEur(capexTot);
+  document.getElementById("tot-rev").textContent = fmtEur(revEff);
+  document.getElementById("tot-opex").textContent = fmtEur(opexTotAnno1);
+  document.getElementById("tot-sq").textContent = fmtEur(-sqLossAnno1);
+
+  document.getElementById("kpiCapex").textContent = fmtEur(capexTot);
+  document.getElementById("kpiCapexMq").textContent = fmtEur(capexTot / mq) + " / mq";
+  document.getElementById("kpiNoi").textContent = fmtEur(flussoTotAnno1);
+  document.getElementById("kpiDeltaSq").textContent = "+" + fmtEur(deltaVsSqAnno1) + "/anno vs C/1 sfitto";
+  document.getElementById("kpiRoi").textContent = fmtPct(roiCash);
+  document.getElementById("kpiRoiInc").textContent = fmtPct(roiInc) + " incluso risparmio sfitto";
+  document.getElementById("kpiPayback").textContent = paybackInc > 0 ? paybackInc.toFixed(1).replace(".", ",") + " anni" : "N/A";
+  document.getElementById("kpiPaybackPuro").textContent = paybackPuro > 0 ? paybackPuro.toFixed(1).replace(".", ",") + " anni payback puro" : "N/A";
+
+  // Proiezione 10 anni
+  const rows10y = [];
+  let cumA4 = -capexTot;
+  let cumSq = 0;
+  let crossYear = null;
+
+  rows10y.push({ anno: 0, ric: 0, opex: 0, detr: 0, cf: -capexTot, cumA4, cumSq, diff: cumA4 - cumSq });
+
+  for (let a = 1; a <= 10; a++) {
+    const fRiv = Math.pow(1 + rivRate, Math.max(0, a - 3));
+    const ricA = revEff * fRiv;
+    const opexA = (ricA * cedolareRate) + 365 + ((opexFissi - 365) * Math.pow(1 + rivRate, a - 1));
+    const cfA = ricA - opexA + detrAnnua;
+    const lossSqA = sqLossAnno1 * Math.pow(1 + rivRate * 0.42, a - 1);
+
+    cumA4 += cfA;
+    cumSq -= lossSqA;
+    if (crossYear === null && cumA4 >= cumSq) crossYear = a;
+
+    rows10y.push({ anno: a, ric: ricA, opex: opexA, detr: detrAnnua, cf: cfA, cumA4, cumSq, diff: cumA4 - cumSq });
+  }
+
+  document.getElementById("breakEvenBadge").textContent = crossYear
+    ? `Pareggio vs Status Quo: Anno ${crossYear}`
+    : "Pareggio oltre l'Anno 10";
+
+  const tbody10 = document.getElementById("tbody-10y");
+  tbody10.innerHTML = rows10y.map(r => `
+    <tr>
+      <td><strong>Anno ${r.anno}</strong></td>
+      <td class="num">${fmtEur(r.ric)}</td>
+      <td class="num">${fmtEur(r.opex)}</td>
+      <td class="num">${fmtEur(r.detr)}</td>
+      <td class="num" style="font-weight:600;color:${r.cf>=0?'var(--green)':'var(--red)'}">${fmtEur(r.cf)}</td>
+      <td class="num" style="font-weight:700;color:${r.cumA4>=0?'var(--green)':'var(--text)'}">${fmtEur(r.cumA4)}</td>
+      <td class="num" style="color:var(--red)">${fmtEur(r.cumSq)}</td>
+      <td class="num" style="font-weight:700;color:${r.diff>=0?'var(--green)':'var(--muted)'}">${fmtEur(r.diff)}</td>
+    </tr>
+  `).join("");
+
+  drawChart(rows10y);
+  window._last10y = rows10y;
+}
+
+function drawChart(data) {
+  const W = 860, H = 260, padL = 68, padR = 24, padT = 20, padB = 34;
+  const allVals = data.flatMap(d => [d.cumA4, d.cumSq, 0]);
+  const minV = Math.min(...allVals);
+  const maxV = Math.max(...allVals);
+  const range = (maxV - minV) || 1;
+
+  const xScale = i => padL + (i / 10) * (W - padL - padR);
+  const yScale = v => padT + ((maxV - v) / range) * (H - padT - padB);
+
+  const yZero = yScale(0);
+  const ptsA4 = data.map((d, i) => `${xScale(i).toFixed(1)},${yScale(d.cumA4).toFixed(1)}`).join(" ");
+  const ptsSq = data.map((d, i) => `${xScale(i).toFixed(1)},${yScale(d.cumSq).toFixed(1)}`).join(" ");
+
+  let gridLines = "";
+  for (let s = 0; s <= 4; s++) {
+    const val = minV + (s / 4) * range;
+    const y = yScale(val);
+    gridLines += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+    gridLines += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${fmtEur(val)}</text>`;
+  }
+
+  let xLabels = "";
+  data.forEach((d, i) => {
+    const x = xScale(i);
+    xLabels += `<text x="${x}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#64748b">A${d.anno}</text>`;
+  });
+
+  const dotsA4 = data.map((d, i) => `<circle cx="${xScale(i)}" cy="${yScale(d.cumA4)}" r="4" fill="#15803d"/>`).join("");
+  const dotsSq = data.map((d, i) => `<circle cx="${xScale(i)}" cy="${yScale(d.cumSq)}" r="3.5" fill="#b91c1c"/>`).join("");
+
+  document.getElementById("chartContainer").innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+      ${gridLines}
+      <line x1="${padL}" y1="${yZero}" x2="${W - padR}" y2="${yZero}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,4"/>
+      <polyline fill="none" stroke="#b91c1c" stroke-width="2.5" points="${ptsSq}"/>
+      <polyline fill="none" stroke="#15803d" stroke-width="3" points="${ptsA4}"/>
+      ${dotsSq}
+      ${dotsA4}
+      ${xLabels}
+    </svg>
+  `;
+}
+
+function exportCSV() {
+  if (!window._last10y) return;
+  const headers = ["Anno", "Ricavi_Netti", "OpEx_Tasse", "Detrazione", "CF_Annuo_A4", "Cumulato_A4", "Cumulato_Sfitto", "Vantaggio_Netto"];
+  const rows = window._last10y.map(r => [r.anno, r.ric.toFixed(2), r.opex.toFixed(2), r.detr.toFixed(2), r.cf.toFixed(2), r.cumA4.toFixed(2), r.cumSq.toFixed(2), r.diff.toFixed(2)].join(";"));
+  const csv = [headers.join(";"), ...rows].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "BP_Pietralata_PxQ.csv";
+  link.click();
+}
+
+// Init
+["capex", "rev", "opex", "sq"].forEach(renderSection);
+recalc();
+</script>
+</body>
+</html>
